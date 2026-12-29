@@ -1,6 +1,7 @@
 const $=q=>document.querySelector(q), rate=24000
 const room={w:12,h:8,a:.05,s:{x:.21,y:.37},l:{x:.76,y:.63}}
-let comparing=false
+let comparing=false, uploaded, speechClip, loadId=0
+const sample=$('#sample')
 let result,ctx,source,clip,revision=0,custom=.75
 const plan=$('#plan'),stage=$('#stage'),statusLine=$('#status')
 for(const [key,name,min,max,val] of [['w','Width',5,20,12],['h','Depth',4,14,8],['a','Wall absorption',3,95,5]]){
@@ -54,6 +55,12 @@ function draw(){
   $('#size').textContent=w+' × '+h+' m'
   $('#rt').textContent=result.rt.toFixed(2)+' s'
   $('#clarity').textContent=result.c50.toFixed(1)+' dB'
+  $('#values').textContent='A 5% · B '+Math.round(custom*100)+'% absorption'
+  const target=targets[$('#space').value]
+  const words=verdicts(result,target)
+  $('#decay').textContent=words.decay
+  $('#speech').textContent=words.speech
+  $('#goals').textContent='Estimated goals · '+describe(target)
   $('#time').textContent=(result.distance/343*1000).toFixed(1)+' ms'
   $('#swap').textContent=a===.05?'Apply panels · '+Math.round(custom*100)+'%':'Restore bare walls · 5%'
   const delta=1-result.rt/model({...room,a:.05}).rt
@@ -74,9 +81,9 @@ function stop(){
   if(comparing){comparing=false;statusLine.textContent='Comparison stopped.'}
   if(source){source.onended=null;source.stop();source=null}
   plan.classList.remove('playing')
-  $('#play').textContent=clip?'▶  Play clip':'▶  Play clap'
+  $('#play').textContent='▶  Play '+({speech:'speech',clap:'clap',file:'clip'})[sample.value]
 }
-async function render(response=result){
+async function convolve(response){
   const off=new OfflineAudioContext(1,response.ir.length+(clip?.length||6000),rate)
   const input=off.createBufferSource(),conv=off.createConvolver()
   input.buffer=clip||off.createBuffer(1,6000,rate)
@@ -92,9 +99,11 @@ async function render(response=result){
   impulse.copyToChannel(response.ir,0)
   conv.normalize=false;conv.buffer=impulse
   input.connect(conv).connect(off.destination);input.start()
-  const buf=await off.startRendering(),samples=buf.getChannelData(0)
-  const peak=samples.reduce((m,x)=>Math.max(m,Math.abs(x)),.001)
-  for(let i=0;i<samples.length;i++)samples[i]*=.8/peak
+  return off.startRendering()
+}
+async function render(response=result){
+  const buf=await convolve(response)
+  applyLevels([buf.getChannelData(0)])
   return buf
 }
 $('#play').onclick=async()=>{
@@ -112,18 +121,39 @@ $('input[type=file]').onchange=async e=>{
   const file=e.target.files[0]
   if(!file)return
   stop();e.target.value=''
+  const id=++loadId
   try{
     const off=new OfflineAudioContext(1,1,rate)
     const buf=await off.decodeAudioData(await file.arrayBuffer())
-    $('#reset').hidden=false;clip=off.createBuffer(1,Math.min(rate*8,buf.length),rate)
+    if(id!==loadId)return
+    const mono=off.createBuffer(1,Math.min(rate*8,buf.length),rate)
+    const out=mono.getChannelData(0)
     for(let ch=0;ch<buf.numberOfChannels;ch++){
       const d=buf.getChannelData(ch)
-      for(let i=0;i<clip.length;i++)clip.getChannelData(0)[i]+=d[i]/buf.numberOfChannels
+      for(let i=0;i<out.length;i++)out[i]+=d[i]/buf.numberOfChannels
     }
-    statusLine.textContent=file.name+' · first '+clip.duration.toFixed(1)+' seconds · local only';stop()
-  }catch{statusLine.textContent='Could not decode this file. Try a WAV or MP3.'}
+    uploaded={buffer:mono,name:file.name}
+    sample.options[2].hidden=false
+    sample.value='file'
+    selectSample()
+  }catch{if(id===loadId)statusLine.textContent='Could not decode this file. Try a WAV or MP3.'}
 }
-$('#reset').onclick=()=>{clip=null;$('#reset').hidden=true;stop();statusLine.textContent='Synthetic clap selected.'}
+function selectSample(){
+  loadId++
+  stop()
+  if(sample.value==='speech'){
+    speechClip??=speechBuffer(new OfflineAudioContext(1,1,rate))
+    clip=speechClip
+    statusLine.textContent='Synthetic voice · “Please turn to page six. Check the first two lines.”'
+  }else if(sample.value==='file'){
+    clip=uploaded.buffer
+    statusLine.textContent=uploaded.name+' · first '+clip.duration.toFixed(1)+' seconds · local only'
+  }else{
+    clip=null
+    statusLine.textContent='Synthetic clap selected.'
+  }
+}
+sample.onchange=selectSample
 function wav(buf){
   const data=buf.getChannelData(0),bytes=new Uint8Array(44+data.length*2),view=new DataView(bytes.buffer)
   bytes.set(new TextEncoder().encode('RIFF....WAVEfmt ....................data'))
@@ -149,10 +179,29 @@ $('#restore').onclick=()=>{
   $('#space').selectedIndex=0;$('#reflect').checked=true
   custom=.75;draw()
 }
+function describe({rt,margin,c50}){
+  return rt+' ± '+margin+' s · C50 ≥ '+c50+' dB'
+}
+for(const [name,target] of Object.entries(targets)){
+  const item=document.createElement('li')
+  item.textContent=name+' — '+describe(target)
+  $('#targetList').append(item)
+}
 $('#target').onclick=()=>{
-  room.a=fit(room,.6)
+  room.a=fit(room,targets[$('#space').value].rt)
   if(room.a!==.05)custom=room.a
   draw()
+}
+$('#level').onchange=()=>{
+  stop()
+  statusLine.textContent=$('#level').value==='true'
+    ? 'One gain for both clips preserves relative volume.'
+    : 'Each clip gets the same peak so you can compare the echo.'
+}
+async function renderPair(treatment,mode){
+  const buffers=await Promise.all([.05,treatment].map(a=>convolve(model({...room,a}))))
+  applyLevels(buffers.map(buffer=>buffer.getChannelData(0)),mode)
+  return buffers
 }
 $('#compare').onclick=async()=>{
   stop()
@@ -162,7 +211,7 @@ $('#compare').onclick=async()=>{
   await ctx.resume()
   if(id!==revision)return
   const treatment=custom
-  const buffers=await Promise.all([.05,treatment].map(a=>render(model({...room,a}))))
+  const buffers=await renderPair(treatment,$('#level').value)
   function playPart(i){
     if(id!==revision)return
     statusLine.textContent=i?'B · Selected walls · '+Math.round(treatment*100)+'% absorption':'A · Bare walls · 5% absorption'

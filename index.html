@@ -27,23 +27,42 @@
       <h2>Room properties</h2>
       <label>Preset<select id="space"><option>Lecture hall</option><option>Bedroom</option><option>Rehearsal studio</option><option disabled>Custom room</option></select></label>
       <div id="controls"></div>
-      <div class="pair"><button id="swap"></button><button id="target" title="Find wall absorption for a 0.6 second decay">Fit 0.6 s</button></div>
+      <div class="pair"><button id="swap"></button><button id="target">Suggest treatment</button></div>
+      <small id="goals"></small>
       <small id="hint"></small>
     </aside>
     <div class="stats">
-      <div>Reverb time <small>RT60</small><strong id="rt"></strong></div>
-      <div>Speech clarity <small>C50</small><strong id="clarity"></strong></div>
+      <div>Reverb time <small>RT60</small><strong id="rt"></strong><span id="decay"></span></div>
+      <div>Speech clarity <small>C50</small><strong id="clarity"></strong><span id="speech"></span></div>
       <div>Direct arrival<strong id="time"></strong></div>
       <div class="impulse">Impulse response <small>0 – 4 s</small><canvas width="850" height="110"></canvas></div>
     </div>
   </article>
-  <footer><button id="play">▶ &nbsp; Play clap</button><button id="compare">Compare A / B</button><span id="status" role="status">A is bare walls. B uses acoustic panels.</span><button id="reset" hidden>Use clap</button><button id="load">＋ Load audio</button><input type="file" accept="audio/*" hidden></footer>
+  <footer>
+    <select id="sample" aria-label="Sound sample">
+      <option value="clap">Clap</option>
+      <option value="speech">Speech</option>
+      <option value="file" hidden>My audio</option>
+    </select>
+    <button id="play">▶ &nbsp; Play clap</button>
+    <select id="level" aria-label="Comparison level">
+      <option value="matched">Level-matched</option>
+      <option value="true">True level</option>
+    </select>
+    <button id="compare" aria-describedby="values">Compare A / B</button>
+    <span id="values"></span>
+    <button id="load">＋ Load audio</button><input type="file" accept="audio/*" hidden>
+    <span id="status" role="status">A is bare walls. B uses your last treatment setting.</span>
+  </footer>
   <div class="fine">Processed locally • No uploads<a href="https://github.com/khoorafaat/echolab-room">Source on GitHub ↗</a></div>
 </main>
 <dialog><button id="close">Close ×</button><h2>Listening guide</h2>
 <p>Move the markers by dragging or using the arrow keys. Each dashed path shows one wall bounce. Try headphones and start at a comfortable volume.</p>
-<p>Compare plays the same sound twice, first with bare walls (5% absorption), then with your selected treatment (75% by default). Both are peak normalized to emphasize decay. Export WAV saves the current room only. Imported recordings use the first eight seconds.</p>
-<p>RT60 estimates how long sound takes to drop 60 dB. Fit 0.6 s finds the nearest wall setting to that example target. Higher C50 means more energy arrives within 50 ms of the first sound.</p>
+<p>Compare plays bare walls (A), then the last non-bare setting (B). Level-matched sets each peak separately so you can focus on the echo. True level applies one gain to both clips so you can hear relative volume changes. Neither predicts actual loudness in the room.</p>
+<p>Play and Export WAV use only the current room and normalize its peak. Imported recordings use the first eight seconds.</p>
+<p>RT60 estimates how long sound takes to drop 60 dB. Suggest treatment adjusts all walls to approach the selected decay target. C50 compares sound energy in the first 50 milliseconds with everything that follows. A higher value usually makes speech easier to follow. The suggestion targets decay alone.</p>
+<p>All targets are teaching estimates. Changing dimensions selects the custom speech target.</p>
+<ul id="targetList"></ul>
 <p>The model uses six orders of image sources and a synthetic tail with Eyring decay. Height is fixed at 3 m. This mono approximation ignores furniture, diffraction and frequency dependence. Use it for experiments, not building specifications.</p></dialog>
-<script src="model.js"></script><script src="app.js"></script>
+<script src="model.js"></script><script src="listening.js"></script><script src="speech.js"></script><script src="app.js"></script>
 </html>
