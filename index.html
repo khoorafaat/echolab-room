@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EchoLab — Acoustic workspace</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <div class="brand"><i></i>EchoLab</div>
+  <span class="divider"></span>Room acoustics
+  <button id="guide">How it works ↗</button>
+</header>
+<main>
+  <div class="title"><h1>Room simulator</h1><button id="restore">↺ &nbsp; Reset room</button><button id="save">↓ &nbsp; Export WAV</button></div>
+  <article>
+    <section>
+      <div class="toolbar"><small>Floor plan</small><span id="size"></span><label><input type="checkbox" id="reflect" checked> Reflections</label></div>
+      <div id="stage">
+        <div id="plan">
+          <svg id="rays" aria-hidden="true"></svg>
+          <button id="s" class="dot" aria-label="Source"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+          <button id="l" class="dot" aria-label="Listener"><svg viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4M4 13h3v7H5q-2 0-2-2v-4zM20 13h-3v7h2q2 0 2-2v-4z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        </div>
+      </div>
+      <div class="legend"><span>━ &nbsp; Direct sound</span><span>┄ &nbsp; Reflection</span><span>Drag either marker to move</span></div>
+    </section>
+    <aside>
+      <h2>Room properties</h2>
+      <label>Preset<select id="space"><option>Lecture hall</option><option>Bedroom</option><option>Rehearsal studio</option><option disabled>Custom room</option></select></label>
+      <div id="controls"></div>
+      <div class="pair"><button id="swap"></button><button id="target" title="Find wall absorption for a 0.6 second decay">Fit 0.6 s</button></div>
+      <small id="hint"></small>
+    </aside>
+    <div class="stats">
+      <div>Reverb time <small>RT60</small><strong id="rt"></strong></div>
+      <div>Speech clarity <small>C50</small><strong id="clarity"></strong></div>
+      <div>Direct arrival<strong id="time"></strong></div>
+      <div class="impulse">Impulse response <small>0 – 4 s</small><canvas width="850" height="110"></canvas></div>
+    </div>
+  </article>
+  <footer><button id="play">▶ &nbsp; Play clap</button><button id="compare">Compare A / B</button><span id="status" role="status">A is bare walls. B uses acoustic panels.</span><button id="reset" hidden>Use clap</button><button id="load">＋ Load audio</button><input type="file" accept="audio/*" hidden></footer>
+  <div class="fine">Processed locally • No uploads<a href="https://github.com/khoorafaat/echolab-room">Source on GitHub ↗</a></div>
+</main>
+<dialog><button id="close">Close ×</button><h2>Listening guide</h2>
+<p>Move the markers by dragging or using the arrow keys. Each dashed path shows one wall bounce. Try headphones and start at a comfortable volume.</p>
+<p>Compare plays the same sound twice, first with bare walls (5% absorption), then with your selected treatment (75% by default). Both are peak normalized to emphasize decay. Export WAV saves the current room only. Imported recordings use the first eight seconds.</p>
+<p>RT60 estimates how long sound takes to drop 60 dB. Fit 0.6 s finds the nearest wall setting to that example target. Higher C50 means more energy arrives within 50 ms of the first sound.</p>
+<p>The model uses six orders of image sources and a synthetic tail with Eyring decay. Height is fixed at 3 m. This mono approximation ignores furniture, diffraction and frequency dependence. Use it for experiments, not building specifications.</p></dialog>
+<script src="model.js"></script><script src="app.js"></script>
+</html>
